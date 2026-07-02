@@ -1886,7 +1886,8 @@ function showDTCModal(code, source){
       delBtn.onclick = () => confirmDeleteDTC(code);
     }
   }
-  document.getElementById('dtcModal').classList.add('show');
+  const m2=document.getElementById('dtcModal');
+  if(m2) m2.classList.add('show');
 }
 
 async function confirmDeleteDTC(code){
@@ -2101,6 +2102,23 @@ if('serviceWorker' in navigator){
   });
 }
 function reloadApp(){window.location.reload(true);}
+
+<!-- DTC DETAIL MODAL -->
+<div class="dtc-modal-bg" id="dtcModal" onclick="if(event.target===this)document.getElementById('dtcModal').classList.remove('show')">
+  <div class="dtc-modal">
+    <div class="dtc-modal-handle"></div>
+    <div class="dtc-modal-header">
+      <div class="dtc-modal-code" id="dtcModalCode">P0000</div>
+      <div class="dtc-modal-sev" id="dtcModalSev">Moyen</div>
+    </div>
+    <h3 id="dtcModalTitle">—</h3>
+    <div class="dtc-modal-sys" id="dtcModalSys">—</div>
+    <div class="dtc-modal-detail" id="dtcModalDetail">—</div>
+    <button class="dtc-delete-btn disabled" id="dtcModalDelete">🔒 Suppression</button>
+    <div class="dtc-safety-note">Home Mechanical décline toute responsabilité en cas d'effacement sans réparation préalable.</div>
+    <button style="width:100%;margin-top:10px;padding:13px;border:1px solid var(--card-line);border-radius:12px;background:var(--card);font-family:'Sora';font-size:13px;font-weight:700;cursor:pointer;color:var(--text)" onclick="document.getElementById('dtcModal').classList.remove('show')">Fermer</button>
+  </div>
+</div>
 </script>
 </body>
 </html>
