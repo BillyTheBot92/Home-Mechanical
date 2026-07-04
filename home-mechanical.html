@@ -357,8 +357,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
   <!-- DOCK -->
   <div class="dock" id="dock">
     <div class="dock-logo">
-      <div class="dock-logo-ico">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14M6.5 17l1.2-4.5a2 2 0 011.9-1.5h4.8a2 2 0 011.9 1.5L17.5 17M7 17v2M17 17v2"/></svg>
+      <div class="dock-logo-ico" style="background:none;border-radius:10px;overflow:hidden">
+        <img src="icon-192.png" style="width:38px;height:38px;border-radius:10px;display:block;object-fit:cover">
       </div>
     </div>
     <div class="dock-items">
@@ -567,6 +567,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
       <div class="settings-section">
         <div class="settings-section-title">Application</div>
         <div class="settings-row"><div class="s-ico" style="background:rgba(255,107,26,.1)"><svg viewBox="0 0 24 24" fill="none" stroke="#FF6B1A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg></div><div class="s-meta"><b>Version</b><span>Home Mechanical v2.0.0</span></div><div style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:var(--orange);color:#fff">Dernière</div></div>
+        <div class="settings-row" onclick="checkUpdate()" id="updateRow"><div class="s-ico" style="background:rgba(31,184,122,.1)"><svg viewBox="0 0 24 24" fill="none" stroke="#1FB87A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg></div><div class="s-meta"><b>Vérifier les mises à jour</b><span id="updateStatus">Appuyez pour vérifier</span></div><div class="s-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg></div></div>
       </div>
     </div>
   </div>
@@ -728,12 +729,17 @@ async function connectBLE(){
     await bleChar.startNotifications();
     bleChar.addEventListener('characteristicvaluechanged',onData);
     bleLog('Init boîtier...');
-    await sendCommand('ATZ\r',2500);
-    await sendCommand('ATE0\r',800);
-    await sendCommand('ATL0\r',500);
-    await sendCommand('ATS0\r',500);
-    await sendCommand('ATAL\r',500);
-    await sendCommand('ATSP0\r',1500);
+    await sendCommand('ATZ\r', 3000);
+    await sleep(500);
+    await sendCommand('ATE0\r', 1000);
+    await sendCommand('ATL0\r', 500);
+    await sendCommand('ATS0\r', 500);
+    await sendCommand('ATH0\r', 500);
+    await sendCommand('ATAL\r', 500);
+    await sendCommand('ATSP0\r', 1500);
+    bleLog('Détection protocole CAN...');
+    const initPoll = await sendCommand('010C\r', 8000);
+    bleLog('Init: ' + initPoll.substring(0,40));
     bleLog('✓ Boîtier initialisé');
     setConnUI('on',bleDevice.name,'Connecté ✓');
     btn.textContent='Connecté ✓';btn.disabled=false;
@@ -771,6 +777,8 @@ function onData(e){
     if(responseResolve){responseResolve(responseBuffer.replace(/>/g,'').trim());responseResolve=null;responseBuffer='';}
   }
 }
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
 
 function sendCommand(cmd,timeout=2000){
   responseBuffer='';
@@ -878,16 +886,23 @@ function displayOdometer(km,source){
 
 /* POLLING OBD2 */
 async function pollPID(pid){
-  try{const r=await sendCommand(pid+'\r',1500);return parseOBD(pid,r);}catch(e){return null;}
+  try{const r=await sendCommand(pid+'\r',3000);return parseOBD(pid,r);}catch(e){return null;}
 }
 function parseOBD(pid,raw){
-  const resp={'010C':'410C','010D':'410D','0105':'4105','0104':'4104','010B':'410B','0110':'4110','0111':'4111','0142':'4142','010F':'410F','0106':'4106','0107':'4107'};
+  // Nettoyer : retirer espaces, CR, LF, >
+  const noSp = raw.replace(/[
+\s>]/g,'').toUpperCase();
+  const resp={'010C':'410C','010D':'410D','0105':'4105','0104':'4104',
+    '010B':'410B','0110':'4110','0111':'4111','0142':'4142',
+    '010F':'410F','0106':'4106','0107':'4107'};
   const h=resp[pid];if(!h)return null;
-  const noSp=raw.replace(/\s/g,'').toUpperCase();
   const idx=noSp.indexOf(h);if(idx===-1)return null;
   const d=noSp.substring(idx+h.length);
   const bytes=[];
-  for(let i=0;i<d.length-1&&bytes.length<4;i+=2){const b=parseInt(d.substr(i,2),16);if(!isNaN(b))bytes.push(b);}
+  for(let i=0;i<d.length-1&&bytes.length<4;i+=2){
+    const b=parseInt(d.substr(i,2),16);
+    if(!isNaN(b))bytes.push(b);
+  }
   if(!bytes.length)return null;
   if(pid==='010C'){const v=((bytes[0]*256)+bytes[1])/4;return(v>=0&&v<8000)?v:null;}
   if(pid==='010D')return(bytes[0]>=0&&bytes[0]<=255)?bytes[0]:null;
@@ -896,7 +911,7 @@ function parseOBD(pid,raw){
   if(pid==='010B')return bytes[0];
   if(pid==='0110')return bytes.length>=2?((bytes[0]*256)+bytes[1])/100:null;
   if(pid==='0111')return Math.round(bytes[0]*100/255);
-  if(pid==='0142'){const v=bytes.length>=2?((bytes[0]*256)+bytes[1])/1000:null;return(v&&v>8&&v<20)?v:null;}
+  if(pid==='0142'){if(bytes.length<2)return null;const v=((bytes[0]*256)+bytes[1])/1000;return(v>8&&v<20)?v:null;}
   if(pid==='010F'){const v=bytes[0]-40;return(v>-40&&v<100)?v:null;}
   if(pid==='0106')return(bytes[0]-128)*100/128;
   if(pid==='0107')return(bytes[0]-128)*100/128;
@@ -907,17 +922,21 @@ function setBar(id,pct){const e=document.getElementById(id);if(e)e.style.width=M
 
 async function pollLoop(){
   if(!bleChar)return;
-  const rpm=await pollPID('010C');
-  const spd=await pollPID('010D');
-  const temp=await pollPID('0105');
-  const load=await pollPID('0104');
-  const map=await pollPID('010B');
-  const maf=await pollPID('0110');
-  const thr=await pollPID('0111');
-  const volt=await pollPID('0142');
-  const iat=await pollPID('010F');
+  // PIDs prioritaires — mise à jour rapide
+  const rpm  = await pollPID('010C');
+  const spd  = await pollPID('010D');
+  const temp = await pollPID('0105');
+  const volt = await pollPID('0142');
+  updateUI(rpm,spd,temp,null,null,null,null,volt,null);
+  if(!bleChar)return;
+  // PIDs secondaires — moins critiques
+  const load = await pollPID('0104');
+  const map  = await pollPID('010B');
+  const maf  = await pollPID('0110');
+  const thr  = await pollPID('0111');
+  const iat  = await pollPID('010F');
   updateUI(rpm,spd,temp,load,map,maf,thr,volt,iat);
-  if(bleChar)pollTimer=setTimeout(pollLoop,1000);
+  if(bleChar)pollTimer=setTimeout(pollLoop,500);
 }
 function startPolling(){if(pollTimer)clearTimeout(pollTimer);pollLoop();}
 function stopPolling(){if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}}
@@ -1191,6 +1210,29 @@ function openReport(id){
 /* ======== HELPERS ======== */
 function setTxt(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
 function setHtml(id,v){const e=document.getElementById(id);if(e)e.innerHTML=v;}
+
+/* ======== MISE À JOUR ======== */
+async function checkUpdate(){
+  const statusEl = document.getElementById('updateStatus');
+  statusEl.textContent = 'Vérification...';
+  try{
+    if(!('serviceWorker' in navigator)){statusEl.textContent='SW non supporté';return;}
+    const reg = await navigator.serviceWorker.getRegistration();
+    if(!reg){statusEl.textContent='SW non enregistré';return;}
+    await reg.update();
+    if(reg.waiting){
+      statusEl.textContent = '✓ Mise à jour disponible !';
+      document.getElementById('updateBanner').classList.add('show');
+    } else if(reg.installing){
+      statusEl.textContent = 'Installation en cours...';
+    } else {
+      statusEl.textContent = '✓ Application à jour';
+      toast('✓ Home Mechanical est à jour');
+    }
+  }catch(e){
+    statusEl.textContent = 'Erreur : '+e.message;
+  }
+}
 
 /* ======== PWA ======== */
 if('serviceWorker' in navigator){
