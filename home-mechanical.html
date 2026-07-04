@@ -593,45 +593,7 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 /* ======== NAVIGATION DOCK ======== */
 const TITLES={dash:'Tableau de bord',live:'Données live',diag:'Diagnostic',reports:'Rapports',settings:'Paramètres'};
 const dockItems=Array.from(document.querySelectorAll('.dock-item'));
-let hoveredItem=null,colTimer=null;
-
-function showFlyout(item){
-  if(hoveredItem===item)return;
-  hideAllFlyouts();hoveredItem=item;
-  const f=item.querySelector('.di-flyout');
-  const r=item.getBoundingClientRect();
-  f.style.top=(r.top+r.height/2-22)+'px';
-  f.classList.add('show');clearTimeout(colTimer);
-}
-function hideAllFlyouts(){dockItems.forEach(i=>i.querySelector('.di-flyout').classList.remove('show'));hoveredItem=null;}
-function scheduleFlyoutHide(){colTimer=setTimeout(hideAllFlyouts,800);}
-
-dockItems.forEach(item=>{
-  item.addEventListener('click',e=>{
-    e.stopPropagation();
-    const f=item.querySelector('.di-flyout');
-    if(f.classList.contains('show')){navigate(item.dataset.id,item);hideAllFlyouts();}
-    else showFlyout(item);
-  });
-});
-
-const dockEl=document.getElementById('dock');
-dockEl.addEventListener('touchstart',handleTouchMove,{passive:true});
-dockEl.addEventListener('touchmove',handleTouchMove,{passive:true});
-dockEl.addEventListener('touchend',()=>scheduleFlyoutHide(),{passive:true});
-function handleTouchMove(e){
-  clearTimeout(colTimer);
-  const t=e.touches[0];
-  const el=document.elementFromPoint(t.clientX,t.clientY);
-  if(!el)return;
-  const item=el.closest('.dock-item');
-  if(item)showFlyout(item);
-}
-document.querySelectorAll('.di-flyout').forEach(f=>{
-  f.addEventListener('click',e=>{e.stopPropagation();const item=f.closest('.dock-item');navigate(item.dataset.id,item);hideAllFlyouts();});
-});
-document.getElementById('mainContent').addEventListener('touchstart',hideAllFlyouts,{passive:true});
-document.getElementById('mainContent').addEventListener('click',hideAllFlyouts);
+let flyoutTimer=null, lastTouchEnd=0;
 
 function navigate(id,item){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -640,8 +602,74 @@ function navigate(id,item){
   item.classList.add('active');
   document.getElementById('pageTitle').textContent=TITLES[id];
   document.getElementById('mainContent').scrollTo({top:0,behavior:'smooth'});
+  hideFlyouts();
 }
 function goSettings(){const si=document.querySelector('.dock-item[data-id="settings"]');navigate('settings',si);}
+
+function showFlyout(item){
+  hideFlyouts();
+  const f=item.querySelector('.di-flyout');
+  const r=item.getBoundingClientRect();
+  f.style.top=(r.top+r.height/2-22)+'px';
+  f.classList.add('show');
+}
+function hideFlyouts(){dockItems.forEach(i=>{const f=i.querySelector('.di-flyout');if(f)f.classList.remove('show');});}
+
+// Touch : glisser sur le dock montre les flyouts
+let isDragging=false;
+document.getElementById('dock').addEventListener('touchstart',e=>{
+  isDragging=false;
+},{passive:true});
+
+document.getElementById('dock').addEventListener('touchmove',e=>{
+  isDragging=true;
+  const t=e.touches[0];
+  const el=document.elementFromPoint(t.clientX,t.clientY);
+  if(!el)return;
+  const item=el.closest('.dock-item');
+  if(item)showFlyout(item);
+},{passive:true});
+
+document.getElementById('dock').addEventListener('touchend',e=>{
+  const now=Date.now();
+  if(!isDragging){
+    // Tap simple = navigation directe
+    const t=e.changedTouches[0];
+    const el=document.elementFromPoint(t.clientX,t.clientY);
+    if(el){
+      const item=el.closest('.dock-item');
+      if(item){
+        e.preventDefault();
+        navigate(item.dataset.id,item);
+        return;
+      }
+    }
+  }
+  // Après glisser, fermer flyouts après délai
+  clearTimeout(flyoutTimer);
+  flyoutTimer=setTimeout(hideFlyouts,1000);
+  lastTouchEnd=now;
+},{passive:false});
+
+// Clic (desktop/fallback)
+dockItems.forEach(item=>{
+  item.addEventListener('click',e=>{
+    if(Date.now()-lastTouchEnd<300)return; // éviter double déclenchement
+    e.stopPropagation();
+    navigate(item.dataset.id,item);
+  });
+});
+
+// Tap sur flyout = navigation
+document.querySelectorAll('.di-flyout').forEach(f=>{
+  f.addEventListener('click',e=>{
+    e.stopPropagation();
+    const item=f.closest('.dock-item');
+    if(item)navigate(item.dataset.id,item);
+  });
+});
+
+document.getElementById('mainContent').addEventListener('touchstart',hideFlyouts,{passive:true});
 
 /* ======== TOAST ======== */
 let toastTimer;
