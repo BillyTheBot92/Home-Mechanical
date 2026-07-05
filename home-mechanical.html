@@ -52,8 +52,9 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 /* Dock item */
 .dock-item{position:relative;height:48px;width:48px;border-radius:14px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;transition:background .2s}
 .dock-item:active .di-ico{transform:scale(.93)}
-.di-ico{width:48px;height:48px;min-width:48px;border-radius:14px;display:grid;place-items:center;transition:.2s;flex-shrink:0}
-.di-ico svg{width:22px;height:22px}
+.di-ico{width:48px;height:48px;min-width:48px;border-radius:14px;display:grid;place-items:center;transition:.2s;flex-shrink:0;pointer-events:none}
+.di-ico svg{width:22px;height:22px;pointer-events:none}
+.di-ico svg *{pointer-events:none}
 
 /* Couleurs dock */
 .dock-item[data-id="dash"]    .di-ico{background:rgba(255,107,26,.18)} .dock-item[data-id="dash"]    .di-ico svg{color:var(--orange)}
@@ -85,6 +86,7 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
   border-radius:30px;background:var(--card);border:1px solid var(--card-line);
   font-size:11px;font-weight:600;color:var(--text-mut);box-shadow:var(--shadow);cursor:pointer;
 }
+.conn-pill *{pointer-events:none}
 .conn-dot{width:7px;height:7px;border-radius:50%;background:var(--text-faint);position:relative;transition:.3s;flex-shrink:0}
 .conn-dot.on{background:var(--green)}
 .conn-dot.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:var(--green);opacity:.3;animation:ping 1.8s ease-out infinite}
@@ -127,10 +129,11 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 
 /* No connect */
 .no-conn{background:linear-gradient(135deg,#1A1F2E,#252D40);border-radius:var(--r);padding:22px;margin-bottom:14px;text-align:center;box-shadow:var(--shadow-lg)}
-.no-conn svg{width:36px;height:36px;color:var(--amber);margin:0 auto 10px;display:block}
-.no-conn h4{font-family:'Sora';font-size:14px;font-weight:700;color:#fff;margin-bottom:5px}
-.no-conn p{font-size:12px;color:rgba(255,255,255,.5);line-height:1.5;margin-bottom:14px}
+.no-conn svg{width:36px;height:36px;color:var(--amber);margin:0 auto 10px;display:block;pointer-events:none}
+.no-conn h4{font-family:'Sora';font-size:14px;font-weight:700;color:#fff;margin-bottom:5px;pointer-events:none}
+.no-conn p{font-size:12px;color:rgba(255,255,255,.5);line-height:1.5;margin-bottom:14px;pointer-events:none}
 .no-conn-btn{display:inline-flex;align-items:center;gap:7px;background:var(--orange);color:#fff;font-family:'Sora';font-size:13px;font-weight:700;padding:10px 20px;border-radius:30px;border:none;cursor:pointer;box-shadow:0 6px 16px var(--orange-glow)}
+.no-conn-btn *{pointer-events:none}
 
 /* Health */
 .health{background:var(--card);border:1px solid var(--card-line);border-radius:var(--r);padding:14px;margin-bottom:6px;box-shadow:var(--shadow)}
@@ -275,6 +278,7 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 .settings-section{margin-bottom:20px}
 .settings-section-title{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--orange);margin-bottom:9px;padding-left:2px}
 .settings-row{background:var(--card);border:1px solid var(--card-line);border-radius:11px;padding:13px 14px;display:flex;align-items:center;gap:11px;box-shadow:var(--shadow);margin-bottom:7px;cursor:pointer;transition:.2s}
+.settings-row *{pointer-events:none}
 .settings-row:active{transform:scale(.98)}
 .s-ico{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;flex-shrink:0}
 .s-ico svg{width:18px;height:18px}
@@ -320,7 +324,9 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 .btn-primary{background:linear-gradient(135deg,var(--orange),var(--orange-soft));color:#fff;box-shadow:0 5px 14px var(--orange-glow)}
 .btn-ghost{background:var(--card);border:1px solid var(--card-line);color:var(--text)}
 .start-btn{width:100%;padding:13px;border:none;border-radius:11px;background:linear-gradient(135deg,var(--orange),var(--orange-soft));color:#fff;font-family:'Sora';font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 6px 18px var(--orange-glow);transition:.2s}
+.start-btn *{pointer-events:none}
 .start-btn:active{transform:scale(.98)}
+.btn *{pointer-events:none}
 .ver-tag{text-align:center;font-size:9px;color:var(--text-faint);padding:14px 0 4px;font-family:'JetBrains Mono';letter-spacing:.5px}
 
 /* Update banner */
