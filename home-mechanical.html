@@ -21,9 +21,10 @@
   --shadow:0 4px 20px rgba(22,35,61,.08);--shadow-lg:0 12px 40px rgba(22,35,61,.14);
   --r:18px;--r-sm:12px;
 }
-*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
-input,textarea,select,button{-webkit-user-select:text;user-select:text}
-body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;height:100vh;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;height:100vh;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium-btn,.btn-close-modal,.dtc-delete-btn,.dtc-result-card,.report-card{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 
 /* ===== LAYOUT ===== */
 .layout{display:flex;height:100vh}
