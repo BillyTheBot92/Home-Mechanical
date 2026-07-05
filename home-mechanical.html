@@ -70,22 +70,6 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 .dock-item[data-id="reports"].active .di-ico{background:rgba(59,111,232,.3)}  .dock-item[data-id="reports"].active::before{background:var(--blue);box-shadow:0 0 8px var(--blue)}
 .dock-item[data-id="settings"].active .di-ico{background:rgba(255,255,255,.22)} .dock-item[data-id="settings"].active::before{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.5)}
 
-/* Flyout */
-.di-flyout{
-  position:fixed;left:72px;display:flex;flex-direction:column;justify-content:center;
-  padding:10px 18px;border-radius:14px;min-width:170px;
-  pointer-events:none;opacity:0;transform:translateX(-8px);
-  transition:opacity .2s,transform .25s cubic-bezier(.22,1,.36,1);
-  z-index:500;box-shadow:0 8px 32px rgba(0,0,0,.25);
-}
-.di-flyout.show{opacity:1;transform:translateX(0);pointer-events:all}
-.dock-item[data-id="dash"]    .di-flyout{background:linear-gradient(135deg,var(--orange),var(--orange-soft))}
-.dock-item[data-id="live"]    .di-flyout{background:linear-gradient(135deg,#1FB87A,#3FD693)}
-.dock-item[data-id="diag"]    .di-flyout{background:linear-gradient(135deg,#E8444C,#FF6B72)}
-.dock-item[data-id="reports"] .di-flyout{background:linear-gradient(135deg,#3B6FE8,#6B9EFF)}
-.dock-item[data-id="settings"] .di-flyout{background:linear-gradient(135deg,#4B5563,#6B7280)}
-.di-flyout .name{font-family:'Sora';font-size:14px;font-weight:700;color:#fff;white-space:nowrap}
-.di-flyout .sub{font-size:11px;color:rgba(255,255,255,.75);margin-top:2px;white-space:nowrap}
 
 /* ===== MAIN ===== */
 .main{margin-left:64px;flex:1;overflow-y:auto;height:100vh}
@@ -363,30 +347,24 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
       </div>
     </div>
     <div class="dock-items">
-      <div class="dock-item active" data-id="dash">
+      <div class="dock-item active" data-id="dash" onclick="navigate('dash',this)">
         <div class="di-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></div>
-        <div class="di-flyout"><span class="name">Accueil</span><span class="sub">Tableau de bord</span></div>
       </div>
-      <div class="dock-item" data-id="live">
+      <div class="dock-item" data-id="live" onclick="navigate('live',this)">
         <div class="di-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></div>
-        <div class="di-flyout"><span class="name">Données live</span><span class="sub">RPM · Vitesse · Temp</span></div>
       </div>
-      <div class="dock-item" data-id="diag">
+      <div class="dock-item" data-id="diag" onclick="navigate('diag',this)">
         <div class="di-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
-        <div class="di-flyout"><span class="name">Diagnostic</span><span class="sub">Scan · Codes défauts</span></div>
       </div>
-      <div class="dock-item" data-id="reports">
+      <div class="dock-item" data-id="reports" onclick="navigate('reports',this)">
         <div class="di-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
-        <div class="di-flyout"><span class="name">Rapports</span><span class="sub">Historique · PDF</span></div>
       </div>
     </div>
     <div class="dock-bottom">
       <div class="dock-sep"></div>
-      <div class="dock-item" data-id="settings">
+      <div class="dock-item" data-id="settings" onclick="navigate('settings',this)">
         <div class="di-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></div>
-        <div class="di-flyout"><span class="name">Paramètres</span><span class="sub">Bluetooth · Compte</span></div>
       </div>
-
     </div>
   </div>
 
@@ -594,61 +572,16 @@ button,.btn,.conn-pill,.dock-item,.settings-row,.no-conn-btn,.start-btn,.premium
 <script>
 /* ======== NAVIGATION DOCK ======== */
 const TITLES={dash:'Tableau de bord',live:'Données live',diag:'Diagnostic',reports:'Rapports',settings:'Paramètres'};
-const dockItems=Array.from(document.querySelectorAll('.dock-item'));
-let flyoutTimer=null;
 
-function navigate(id,item){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+function navigate(id,el){
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active');});
   document.getElementById('page-'+id).classList.add('active');
-  dockItems.forEach(i=>i.classList.remove('active'));
-  item.classList.add('active');
+  document.querySelectorAll('.dock-item').forEach(function(i){i.classList.remove('active');});
+  if(el)el.classList.add('active');
   document.getElementById('pageTitle').textContent=TITLES[id];
   document.getElementById('mainContent').scrollTo({top:0,behavior:'smooth'});
-  hideFlyouts();
 }
-function goSettings(){const si=document.querySelector('.dock-item[data-id="settings"]');navigate('settings',si);}
-
-function showFlyout(item){
-  hideFlyouts();
-  const f=item.querySelector('.di-flyout');
-  const r=item.getBoundingClientRect();
-  f.style.top=(r.top+r.height/2-22)+'px';
-  f.classList.add('show');
-}
-function hideFlyouts(){dockItems.forEach(i=>{const f=i.querySelector('.di-flyout');if(f)f.classList.remove('show');});}
-
-/* Navigation : simple click/tap sur chaque dock-item */
-dockItems.forEach(item=>{
-  item.addEventListener('click',e=>{
-    e.stopPropagation();
-    e.preventDefault();
-    navigate(item.dataset.id,item);
-  });
-});
-
-/* Flyout : swipe sur le dock */
-let dockTouchMoved=false;
-document.getElementById('dock').addEventListener('touchstart',()=>{dockTouchMoved=false;},{passive:true});
-document.getElementById('dock').addEventListener('touchmove',e=>{
-  dockTouchMoved=true;
-  const t=e.touches[0];
-  const el=document.elementFromPoint(t.clientX,t.clientY);
-  if(el){const item=el.closest('.dock-item');if(item)showFlyout(item);}
-},{passive:true});
-document.getElementById('dock').addEventListener('touchend',()=>{
-  if(dockTouchMoved){clearTimeout(flyoutTimer);flyoutTimer=setTimeout(hideFlyouts,1200);}
-},{passive:true});
-
-/* Tap sur flyout = navigation */
-document.querySelectorAll('.di-flyout').forEach(f=>{
-  f.addEventListener('click',e=>{
-    e.stopPropagation();
-    const item=f.closest('.dock-item');
-    if(item)navigate(item.dataset.id,item);
-  });
-});
-
-document.getElementById('mainContent').addEventListener('click',hideFlyouts);
+function goSettings(){navigate('settings',document.querySelector('.dock-item[data-id="settings"]'));}
 
 /* ======== TOAST ======== */
 let toastTimer;
