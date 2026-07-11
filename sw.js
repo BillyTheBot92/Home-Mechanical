@@ -1,4 +1,4 @@
-const VERSION = 'v2.0.2';
+const VERSION = 'v2.0.3';
 const CACHE = 'home-mechanical-' + VERSION;
 const ASSETS = ['./', 'home-mechanical.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
