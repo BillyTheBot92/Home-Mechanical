@@ -91,10 +91,10 @@ input[type="text"],input[type="number"],input[type="date"],select{-webkit-user-s
 .topbar{position:sticky;top:0;z-index:40;padding:calc(16px + env(safe-area-inset-top)) 16px 13px;background:rgba(247,249,252,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--card-line);display:flex;align-items:center;justify-content:space-between}
 .topbar-title{font-family:'Sora';font-size:16px;font-weight:800;color:var(--navy)}
 .topbar-title::after{content:"Véhicule"}
-.conn-pill{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:30px;background:var(--card);border:1px solid var(--card-line);font-size:11px;font-weight:600;color:var(--text-mut);box-shadow:var(--shadow);cursor:pointer}
-.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--text-faint);transition:.3s;flex-shrink:0}
+.conn-pill{display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:30px;background:var(--card);border:1px solid var(--card-line);font-size:11px;font-weight:600;color:var(--text-mut);box-shadow:var(--shadow);cursor:pointer;overflow:hidden}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--text-faint);transition:.3s;flex-shrink:0;position:relative}
 .conn-dot.on{background:var(--green)}
-.conn-dot.on::after{content:"";position:absolute;inset:-3px;border-radius:50%;background:var(--green);opacity:.3;animation:ping 1.8s ease-out infinite}
+.conn-dot.on::after{content:"";position:absolute;top:-2px;left:-2px;width:11px;height:11px;border-radius:50%;background:var(--green);opacity:.3;animation:ping 1.8s ease-out infinite}
 .conn-dot.connecting{background:var(--amber);animation:blink .7s ease-in-out infinite}
 @keyframes ping{0%{transform:scale(1);opacity:.4}100%{transform:scale(2.4);opacity:0}}
 @keyframes blink{0%,100%{opacity:.4}50%{opacity:1}}
@@ -847,35 +847,26 @@ function displayOdometer(km,source){
 }
 
 /* ======== TPMS ======== */
-function readTPMS(){
-  sendCommand('2180\r',3000).then(function(r){
-    if(r.indexOf('NO DATA')!==-1||r.indexOf('?')!==-1||r.indexOf('TIMEOUT')!==-1){
-      return sendCommand('ATSH 7A0\r',500).then(function(){return sendCommand('22 06 2B\r',3000);}).then(function(r2){
-        sendCommand('ATSH 7DF\r',500);
-        if(r2.indexOf('NO DATA')!==-1||r2.indexOf('?')!==-1||r2.indexOf('TIMEOUT')!==-1){setTxt('tpms-status','Non disponible');return;}
-        parseTPMS(r2);
-      });
-    } else parseTPMS(r);
-  }).catch(function(){setTxt('tpms-status','Erreur lecture');});
+var TPMS_CODES=['C010D','C0750','C0755','C0760','C0765','C0775','C0700','C1A00','C1A13','C1A17'];
+
+function checkTPMSfromDTCs(){
+  var found=[];
+  if(reports.length>0){
+    var last=reports[0];
+    if(last.dtcs){last.dtcs.forEach(function(c){if(TPMS_CODES.indexOf(c)!==-1||c.indexOf('C0')===0)found.push(c);});}
+  }
+  scanDTCs.forEach(function(d){if(TPMS_CODES.indexOf(d.code)!==-1||d.code.indexOf('C0')===0){if(found.indexOf(d.code)===-1)found.push(d.code);}});
+  var body=document.getElementById('tpmsBody');if(!body)return;
+  if(found.length>0){
+    body.innerHTML='<div style="text-align:center;padding:20px"><div style="font-size:48px;margin-bottom:12px">⚠️</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:var(--red);margin-bottom:8px">Alerte TPMS détectée</div><div style="font-size:13px;color:var(--text-mut);line-height:1.6;margin-bottom:16px">Un défaut lié au châssis/freins/pression a été détecté lors du dernier scan.</div><div style="background:var(--card);border:2px solid var(--red);border-radius:12px;padding:14px;margin-bottom:14px;text-align:left"><div style="font-family:Sora;font-size:13px;font-weight:700;color:var(--red);margin-bottom:6px">🔍 Codes détectés :</div>'+found.map(function(c){var info=decodeDTC(c);return '<div style="font-size:12px;color:var(--text);padding:4px 0;border-bottom:1px solid var(--card-line)"><b style="font-family:JetBrains Mono">'+c+'</b> — '+info.desc+'</div>';}).join('')+'</div><div style="background:rgba(255,107,26,.08);border:1px solid rgba(255,107,26,.2);border-radius:10px;padding:12px;font-size:12px;color:var(--text-mut);line-height:1.6"><b style="color:var(--orange)">Recommandations :</b><br>• Vérifiez la pression des 4 pneus à froid<br>• Pression recommandée : voir étiquette portière conducteur<br>• Après gonflage, appuyez sur le bouton SET TPMS<br>• Si le voyant persiste, consultez un garage</div></div>';
+    setTxt('tpms-status','⚠️ Alerte détectée');
+  }else{
+    body.innerHTML='<div style="text-align:center;padding:30px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="44" height="44" style="margin:0 auto 10px;display:block;opacity:.3"><circle cx="12" cy="12" r="10"/><path d="M12 6v6"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg><p style="font-size:12px;color:var(--text-mut);line-height:1.6">Votre véhicule utilise un système TPMS indirect (basé sur l\'ABS).<br>Les pressions individuelles par pneu ne sont pas disponibles via OBD2.<br><br>Lancez un scan diagnostic pour vérifier si une alerte TPMS est active.</p></div>';
+    setTxt('tpms-status','Voir les pressions →');
+  }
 }
-function parseTPMS(raw){
-  bleLog('TPMS raw: '+raw.substring(0,50));
-  setTxt('tpms-status','Non disponible sur ce véhicule');
-}
-function displayTPMS(fl,fr,rl,rr){
-  var na=document.getElementById('tpmsNA');if(na)na.style.display='none';
-  var car=document.getElementById('tpmsCar');if(car)car.style.display='block';
-  var wheels=[{id:'fl',val:fl},{id:'fr',val:fr},{id:'rl',val:rl},{id:'rr',val:rr}];
-  wheels.forEach(function(w){
-    var el=document.getElementById('tpms-'+w.id);var valEl=document.getElementById('tpms-'+w.id+'-val');
-    if(!el||!valEl)return;
-    valEl.textContent=w.val.toFixed(1);
-    var cls='ok';if(w.val<1.8)cls='danger';else if(w.val<2.0)cls='warn';
-    el.className='tpms-wheel tpms-'+w.id+' '+cls;
-    valEl.className='psi '+cls;
-  });
-  setTxt('tpms-status','Pressions OK');
-}
+
+function readTPMS(){checkTPMSfromDTCs();}
 
 /* ======== POLLING ======== */
 function pollPID(pid){return sendCommand(pid+'\r',3000).then(function(r){return parseOBD(pid,r);}).catch(function(){return null;});}
@@ -1184,6 +1175,8 @@ var DTC_DB={
 'C0045':{desc:'Capteur vitesse roue ARG',sys:'ABS',sev:'med',detail:'Capteur de vitesse roue arrière gauche défaillant.'},
 'C0050':{desc:'Capteur vitesse roue ARD',sys:'ABS',sev:'med',detail:'Capteur de vitesse roue arrière droite défaillant.'},
 'C0700':{desc:'Module ABS — défaillance interne',sys:'ABS',sev:'high',detail:'Problème interne du module ABS. L\'ABS et l\'ESP peuvent être désactivés. Diagnostic professionnel urgent.'},
+'C010C':{desc:'Capteur vitesse roue — signal erratique',sys:'ABS/TPMS',sev:'med',detail:'Signal de vitesse de roue incohérent. Peut être lié au système TPMS indirect. Vérifiez le capteur ABS et la pression des pneus.'},
+'C010D':{desc:'Système TPMS — alerte pression pneus',sys:'ABS/TPMS',sev:'med',detail:'Le système de surveillance de pression des pneus (TPMS indirect) a détecté une anomalie. Vérifiez la pression des 4 pneus à froid. Après correction, appuyez sur le bouton SET TPMS pour réinitialiser le système.'},
 'U0100':{desc:'Perte communication ECM/PCM',sys:'Réseau',sev:'high',detail:'Le calculateur moteur ne communique plus sur le bus CAN. Problème grave de câblage ou de module.'},
 'U0121':{desc:'Perte communication ABS',sys:'Réseau',sev:'high',detail:'Le module ABS ne répond plus sur le bus CAN. Vérifiez le câblage et les connecteurs du module ABS.'},
 'U0140':{desc:'Perte communication BCM',sys:'Réseau',sev:'med',detail:'Le boîtier de servitude intelligent ne communique plus. Vérifiez le module BSI/BCM et ses connecteurs.'},
@@ -1249,7 +1242,7 @@ function startDiagScan(){
   function scanNext(){
     if(i>=SCAN_SYSTEMS.length){
       if(bf)bf.style.width='100%';setTxt('scanPct','100%');setTxt('scanCurrentSys','Scan terminé ✓');
-      setTimeout(function(){showDiagResults(sysOk,scanDTCs);generateReport(sysOk,scanDTCs);},700);return;
+      setTimeout(function(){showDiagResults(sysOk,scanDTCs);generateReport(sysOk,scanDTCs);checkTPMSfromDTCs();},700);return;
     }
     var sys=SCAN_SYSTEMS[i];var pct=Math.round((i/SCAN_SYSTEMS.length)*100);
     setTxt('scanPct',pct+'%');if(bf)bf.style.width=pct+'%';setTxt('scanCurrentSys',sys.name+'...');setTxt('scanSysCount',i+1);
@@ -1274,6 +1267,7 @@ function showDiagResults(sysOk,dtcs){
   var list=document.getElementById('diagDtcList');if(!list)return;list.innerHTML='';
   if(dtcs.length===0){list.innerHTML='<div style="background:linear-gradient(135deg,#0F2A1E,#163D2E);border-radius:var(--r);padding:20px;text-align:center"><div style="font-size:36px;margin-bottom:8px">✅</div><div style="font-family:Sora;font-size:15px;font-weight:800;color:#fff;margin-bottom:4px">Aucun défaut détecté</div><div style="font-size:11px;color:rgba(255,255,255,.5)">Tous les systèmes scannés sont sains</div></div>';return;}
   dtcs.sort(function(a,b){var s=function(c){var d=decodeDTC(c);return d.sev==='high'?0:d.sev==='low'?2:1;};return s(a.code)-s(b.code);});
+  checkTPMSfromDTCs(dtcs);
   dtcs.forEach(function(item){
     var info=decodeDTC(item.code);var sevLabel=info.sev==='high'?'Urgent':info.sev==='low'?'Mineur':'Moyen';
     var card=document.createElement('div');card.className='dtc-result-card '+info.sev;
@@ -1383,19 +1377,43 @@ function updateReminders(){
 }
 
 /* ======== TPMS ======== */
+var TPMS_CODES=['C010D','C0750','C0755','C0760','C0765','C0775','C0780','C0700','C1500','C1501','C1502','C1503'];
+var tpmsAlertActive=false;
+
+function checkTPMSfromDTCs(dtcList){
+  if(!dtcList||!dtcList.length)return;
+  var found=[];
+  dtcList.forEach(function(item){
+    var code=typeof item==='string'?item:item.code;
+    if(TPMS_CODES.indexOf(code)!==-1)found.push(code);
+    // Aussi détecter tout code C lié à la pression
+    if(code&&code.charAt(0)==='C'){
+      var info=decodeDTC(code);
+      if(info.desc.toLowerCase().indexOf('pression')!==-1||info.desc.toLowerCase().indexOf('tpms')!==-1||info.desc.toLowerCase().indexOf('pneu')!==-1)found.push(code);
+    }
+  });
+  if(found.length>0){
+    tpmsAlertActive=true;
+    setTxt('tpms-status','⚠️ Alerte TPMS détectée');
+    var na=document.getElementById('tpmsNA');
+    if(na)na.innerHTML='<div style="text-align:center;padding:20px"><div style="font-size:48px;margin-bottom:12px">⚠️</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:var(--red);margin-bottom:8px">Alerte TPMS détectée</div><div style="font-size:13px;color:var(--text-mut);line-height:1.6;margin-bottom:14px">Le système de surveillance des pneus a signalé une anomalie.<br>Vérifiez la pression de tous vos pneus dès que possible.</div><div style="font-size:11px;color:var(--text-faint);line-height:1.5;background:var(--card);border:1px solid var(--card-line);border-radius:10px;padding:12px">Code'+(found.length>1?'s':'')+' détecté'+(found.length>1?'s':'')+' : <b>'+found.join(', ')+'</b><br><br>Votre véhicule utilise un système TPMS indirect (basé sur l\'ABS). Les pressions individuelles par roue ne sont pas disponibles via OBD2.<br><br><b>Recommandations :</b><br>• Vérifiez la pression des 4 pneus à froid<br>• Pression recommandée : voir étiquette portière conducteur<br>• Après gonflage, appuyez sur le bouton SET TPMS pour réinitialiser</div></div>';
+  }
+}
+
 function readTPMS(){
-  // Tenter lecture via UDS PIDs courants pour TPMS
   sendCommand('ATSH 7E0\r',500).then(function(){
     return sendCommand('22 06 23\r',3000);
   }).then(function(r){
-    if(r.indexOf('NO DATA')!==-1||r.indexOf('?')!==-1||r.indexOf('TIMEOUT')!==-1){
-      // Essayer autre PID
+    if(r.indexOf('NO DATA')!==-1||r.indexOf('7F')!==-1||r.indexOf('?')!==-1||r.indexOf('TIMEOUT')!==-1){
       return sendCommand('22 05 56\r',3000);
     }
     return r;
   }).then(function(r){
-    if(r.indexOf('NO DATA')!==-1||r.indexOf('?')!==-1||r.indexOf('TIMEOUT')!==-1){
-      var na=document.getElementById('tpmsNA');if(na)na.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="44" height="44" style="margin:0 auto 10px;display:block;opacity:.3"><circle cx="12" cy="12" r="10"/><path d="M12 6v6"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg><p>TPMS non disponible sur ce véhicule via OBD2.<br>Les capteurs de pression ne sont pas accessibles avec un adaptateur standard.</p>';
+    if(r.indexOf('NO DATA')!==-1||r.indexOf('7F')!==-1||r.indexOf('?')!==-1||r.indexOf('TIMEOUT')!==-1){
+      if(!tpmsAlertActive){
+        var na=document.getElementById('tpmsNA');
+        if(na)na.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="44" height="44" style="margin:0 auto 10px;display:block;opacity:.3"><circle cx="12" cy="12" r="10"/><path d="M12 6v6"/><circle cx="12" cy="16" r="1" fill="currentColor"/></svg><p>TPMS non disponible via OBD2 sur ce véhicule.<br><br>Votre véhicule utilise probablement un système TPMS indirect (basé sur les capteurs ABS) qui ne transmet pas les pressions individuelles.<br><br>Si un voyant TPMS est allumé, un code défaut sera détecté lors du scan diagnostic.</p>';
+      }
     }
     return sendCommand('ATSH 7DF\r',500);
   }).catch(function(){sendCommand('ATSH 7DF\r',500).catch(function(){});});
@@ -1442,6 +1460,7 @@ if('serviceWorker' in navigator){
 window.addEventListener('load',function(){
   setTimeout(renderReports,300);
   renderMaintPanel();
+  checkTPMSfromDTCs();
   // Charger dernière connexion
   try{var lc=localStorage.getItem('hm_lastconn');if(lc)setTxt('v-lastconn',lc);}catch(e){}
 });
