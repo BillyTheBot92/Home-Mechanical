@@ -446,8 +446,16 @@ input[type="text"],input[type="number"],input[type="date"],select{-webkit-user-s
       <!-- Chrono 0-100 -->
       <div class="perf-card" id="chronoCard">
         <div class="perf-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-        <div style="flex:1"><div class="perf-label">Chrono 0–100 km/h</div><div class="perf-val" id="chronoVal">— <span class="u">sec</span></div><div class="perf-sub" id="chronoSub">En attente du départ (0 km/h)</div></div>
-        <div class="trip-bar-btn" onclick="resetChrono();event.stopPropagation()">Reset</div>
+        <div style="flex:1">
+          <div class="perf-label">Chrono 0–100 km/h</div>
+          <div class="perf-val" id="chronoVal">— <span class="u">sec</span></div>
+          <div class="perf-sub" id="chronoSub">Appuyez sur Démarrer, puis accélérez</div>
+          <div id="chronoResult" style="display:none;margin-top:6px;font-family:'JetBrains Mono';font-size:11px;color:var(--green);font-weight:700"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px">
+          <div class="trip-bar-btn" id="chronoStartBtn" onclick="startChrono();event.stopPropagation()">Démarrer</div>
+          <div class="trip-bar-btn" style="background:rgba(255,255,255,.1)" onclick="resetChrono();event.stopPropagation()">Reset</div>
+        </div>
       </div>
 
       <!-- KM -->
@@ -911,15 +919,58 @@ function startPolling(){if(pollTimer)clearTimeout(pollTimer);consoSumMAF=0;conso
 function stopPolling(){if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}}
 
 /* ======== CHRONO 0-100 ======== */
-var chronoActive=false,chronoStart=null,chronoDone=false,lastSpdForChrono=0;
-function checkChrono(spd){
-  if(chronoDone)return;
-  if(!chronoActive&&lastSpdForChrono===0&&spd>2){chronoActive=true;chronoStart=Date.now();setTxt('chronoSub','En cours...');}
-  if(chronoActive&&spd>=100){chronoDone=true;chronoActive=false;var t=((Date.now()-chronoStart)/1000).toFixed(1);setHtml('chronoVal',t+' <span class="u">sec</span>');setTxt('chronoSub','0–100 km/h terminé !');toast('🏁 0–100 en '+t+'s');}
-  else if(chronoActive){var el=((Date.now()-chronoStart)/1000).toFixed(1);setTxt('chronoSub',el+'s... ('+Math.round(spd)+' km/h)');}
-  lastSpdForChrono=spd||0;
+var chronoState='idle'; /* idle | countdown | waiting | running | done */
+var chronoStart=null,chronoCountdown=null;
+
+function startChrono(){
+  if(!bleChar){toast('Connectez le boîtier d\'abord');return;}
+  if(chronoState==='countdown'||chronoState==='waiting'||chronoState==='running')return;
+  chronoState='countdown';
+  var btn=document.getElementById('chronoStartBtn');if(btn)btn.textContent='...';
+  var res=document.getElementById('chronoResult');if(res)res.style.display='none';
+  setHtml('chronoVal','<span style="font-size:36px">5</span>');setTxt('chronoSub','Préparez-vous...');
+  var count=5;
+  chronoCountdown=setInterval(function(){
+    count--;
+    if(count>0){setHtml('chronoVal','<span style="font-size:36px">'+count+'</span>');setTxt('chronoSub',count<=2?'Prêt...':'Préparez-vous...');}
+    else{
+      clearInterval(chronoCountdown);chronoCountdown=null;
+      setHtml('chronoVal','<span style="font-size:28px;color:#1FB87A">GO !</span>');setTxt('chronoSub','Accélérez à fond !');
+      chronoState='waiting';chronoStart=null;
+      if(btn)btn.textContent='En cours';
+    }
+  },1000);
 }
-function resetChrono(){chronoActive=false;chronoStart=null;chronoDone=false;lastSpdForChrono=0;setHtml('chronoVal','— <span class="u">sec</span>');setTxt('chronoSub','En attente du départ (0 km/h)');toast('Chrono réinitialisé');}
+
+function checkChrono(spd){
+  if(chronoState==='idle'||chronoState==='countdown'||chronoState==='done')return;
+  /* waiting = attend que la voiture bouge (>2 km/h) pour lancer le chrono */
+  if(chronoState==='waiting'&&spd>2){
+    chronoState='running';chronoStart=Date.now();
+  }
+  if(chronoState==='running'){
+    var elapsed=((Date.now()-chronoStart)/1000).toFixed(1);
+    if(spd>=100){
+      chronoState='done';
+      setHtml('chronoVal',elapsed+' <span class="u">sec</span>');setTxt('chronoSub','Terminé !');
+      var res=document.getElementById('chronoResult');
+      if(res){res.style.display='block';res.textContent='🏁 0–100 km/h en '+elapsed+' secondes';}
+      var btn=document.getElementById('chronoStartBtn');if(btn)btn.textContent='Démarrer';
+      toast('🏁 0–100 en '+elapsed+'s');
+    }else{
+      setHtml('chronoVal',elapsed+' <span class="u">sec</span>');
+      setTxt('chronoSub',Math.round(spd)+' km/h...');
+    }
+  }
+}
+
+function resetChrono(){
+  if(chronoCountdown){clearInterval(chronoCountdown);chronoCountdown=null;}
+  chronoState='idle';chronoStart=null;
+  setHtml('chronoVal','— <span class="u">sec</span>');setTxt('chronoSub','Appuyez sur Démarrer, puis accélérez');
+  var btn=document.getElementById('chronoStartBtn');if(btn)btn.textContent='Démarrer';
+  var res=document.getElementById('chronoResult');if(res){res.style.display='none';res.textContent='';}
+}
 
 /* ======== MODE TRAJET ======== */
 var tripActive=false,tripStart=null,tripTimer=null;
@@ -939,18 +990,43 @@ function startTrip(){
 function stopTrip(){
   tripActive=false;
   var tb=document.getElementById('tripBar');if(tb)tb.classList.remove('recording');
-  setTxt('tripLabel','Démarrer un trajet');setTxt('tripBtn','Démarrer');setTxt('tripSub','Enregistrez vos données de conduite');
   if(tripTimer){clearInterval(tripTimer);tripTimer=null;}
-  if(!tripStart)return;
+  if(!tripStart){setTxt('tripLabel','Démarrer un trajet');setTxt('tripBtn','Démarrer');setTxt('tripSub','Enregistrez vos données de conduite');return;}
   var duration=Math.round((Date.now()-tripStart)/1000);
   var avgSpd=duration>0?(tripData.distance/(duration/3600)):0;
   var avgConso=0;
   if(tripData.pollCount>0&&tripData.distance>0){var avgMAF=tripData.sumMAF/tripData.pollCount;avgConso=(avgMAF*3600)/(avgSpd>5?avgSpd:50)/14.7/820*100;}
   var summary={id:Date.now(),date:new Date().toLocaleDateString('fr-FR'),duration:duration,distance:Math.round(tripData.distance*10)/10,avgSpeed:Math.round(avgSpd),maxSpeed:tripData.maxSpeed,maxRPM:tripData.maxRPM,avgConsumption:Math.round(avgConso*10)/10,alerts:tripData.alerts};
   if(currentVIN){var trips=getTrips(currentVIN);trips.unshift(summary);if(trips.length>50)trips=trips.slice(0,50);saveTrips(currentVIN,trips);}
-  var durMin=Math.floor(duration/60);var durSec=duration%60;
-  toast('✓ Trajet: '+summary.distance+'km en '+durMin+'min'+durSec+'s');
   tripStart=null;
+  /* Afficher résumé visuel */
+  var durMin=Math.floor(duration/60);var durSec=duration%60;
+  var durStr=(durMin>0?durMin+'min ':'')+(durSec>0?durSec+'s':'');
+  setTxt('tripBtn','Démarrer');
+  setTxt('tripLabel','Trajet terminé ✓');
+  showTripSummary(summary,durStr);
+}
+
+function showTripSummary(s,durStr){
+  /* Créer ou réutiliser le panneau résumé */
+  var existing=document.getElementById('tripSummaryCard');if(existing)existing.remove();
+  var card=document.createElement('div');card.id='tripSummaryCard';
+  card.style.cssText='background:linear-gradient(135deg,#0A1C0F,#16332A);border-radius:18px;padding:18px;margin:0 0 14px;box-shadow:0 12px 40px rgba(22,35,61,.14);animation:fadeIn .3s ease';
+  card.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-family:Sora;font-size:14px;font-weight:800;color:#fff">📊 Résumé du trajet</div><div style="font-size:10px;color:rgba(255,255,255,.4)">'+s.date+'</div></div>'
+  +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Durée</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+durStr+'</div></div>'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Distance</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+s.distance+' <span style="font-size:11px;color:#1FB87A">km</span></div></div>'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Vitesse moy.</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+s.avgSpeed+' <span style="font-size:11px;color:#1FB87A">km/h</span></div></div>'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">V-max</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+s.maxSpeed+' <span style="font-size:11px;color:#FF6B1A">km/h</span></div></div>'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">RPM max</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+s.maxRPM+' <span style="font-size:11px;color:#FF6B1A">rpm</span></div></div>'
+  +'<div style="background:rgba(255,255,255,.08);border-radius:10px;padding:10px;text-align:center"><div style="font-size:9px;color:rgba(255,255,255,.4);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px">Conso moy.</div><div style="font-family:Sora;font-size:16px;font-weight:800;color:#fff">'+s.avgConsumption+' <span style="font-size:11px;color:#1FB87A">L/100</span></div></div>'
+  +'</div>'
+  +(s.alerts&&s.alerts.length>0?'<div style="margin-top:10px;font-size:10px;color:#E8444C;font-weight:600">⚠️ Alertes : '+s.alerts.join(', ')+'</div>':'')
+  +'<div style="text-align:center;margin-top:12px"><span style="font-size:11px;color:rgba(255,255,255,.3);cursor:pointer" onclick="this.parentElement.parentElement.remove();setTxt(\'tripLabel\',\'Démarrer un trajet\');setTxt(\'tripSub\',\'Enregistrez vos données de conduite\')">Fermer le résumé</span></div>';
+  /* Insérer après la trip-bar */
+  var tripBar=document.getElementById('tripBar');
+  if(tripBar&&tripBar.parentNode){tripBar.parentNode.insertBefore(card,tripBar.nextSibling);}
+  setTxt('tripSub','Voir résumé ci-dessous ↓');
 }
 function updateTripUI(){
   if(!tripActive||!tripStart)return;
@@ -1158,10 +1234,20 @@ function showDTCModal(code,source){
 function closeDTCModal(){var m=document.getElementById('dtcModal');if(m)m.classList.remove('show');}
 function confirmDeleteDTC(code){
   closeDTCModal();
-  setTimeout(function(){if(!confirm('⚠️ Effacement du code '+code+'.\n\nL\'effacement sans réparation peut masquer des problèmes.\n\nConfirmer ?'))return;
-    toast('Effacement...');sendCommand('04\r',3000).then(function(r){
-      if(r.indexOf('44')!==-1||r.indexOf('OK')!==-1){toast('✓ Code '+code+' effacé');startDiagScan();}else toast('Erreur effacement');
-    }).catch(function(e){toast('Erreur: '+e.message);});},300);
+  setTimeout(function(){if(!confirm('⚠️ Effacement de TOUS les codes défauts (commande OBD2 mode 04).\n\nL\'effacement sans réparation peut masquer des problèmes.\n\nConfirmer ?'))return;
+    toast('Envoi commande effacement...');
+    sendCommand('04\r',3000).then(function(r){
+      if(r.indexOf('44')!==-1||r.indexOf('OK')!==-1){
+        toast('✓ Codes effacés du calculateur');
+        /* Afficher état effacé sans relancer de scan */
+        var dl=document.getElementById('diagDtcList');
+        if(dl)dl.innerHTML='<div style="background:linear-gradient(135deg,#0F2A1E,#163D2E);border-radius:18px;padding:20px;text-align:center;margin:12px 0"><div style="font-size:36px;margin-bottom:8px">✅</div><div style="font-family:Sora;font-size:15px;font-weight:800;color:#fff;margin-bottom:4px">Codes effacés avec succès</div><div style="font-size:11px;color:rgba(255,255,255,.5);line-height:1.6">La commande d\'effacement a été envoyée au calculateur.<br>Roulez quelques kilomètres puis relancez un scan<br>pour vérifier si les défauts reviennent.</div></div>';
+        setTxt('resErrCount','0');
+      }else{
+        toast('⚠ Le calculateur n\'a pas confirmé l\'effacement');
+      }
+    }).catch(function(e){toast('Erreur: '+e.message);});
+  },300);
 }
 
 /* ======== RAPPORTS (filtrés par VIN) ======== */
