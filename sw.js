@@ -1,4 +1,4 @@
-var CACHE_NAME = 'hm-v2.1.0';
+var CACHE_NAME = 'hm-v2.1.1';
 var urlsToCache = [
   './',
   './home-mechanical.html',
