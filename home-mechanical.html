@@ -761,7 +761,36 @@ function setConnUI(state,txt){
 }
 
 /* ======== VIN ======== */
-function readVIN(){return sendCommand('ATML\r',500).then(function(){return sendCommand('0902\r',5000);}).then(function(raw){bleLog('RAW VIN: '+raw.substring(0,60));return parseVIN(raw);}).catch(function(){return null;});}
+function readVIN(){
+  return sendCommand('ATML\r',500).then(function(){return sendCommand('0902\r',5000);}).then(function(raw){
+    bleLog('RAW VIN: '+raw.substring(0,60));
+    var vin=parseVIN(raw);
+    if(vin)return vin;
+    /* Fallback UDS pour VAG/Škoda */
+    bleLog('0902 échoué, tentative UDS 22 F1 90...');
+    return sendCommand('ATSH 7E0\r',500).then(function(){return sendCommand('22 F1 90\r',5000);}).then(function(raw2){
+      bleLog('RAW UDS VIN: '+raw2.substring(0,80));
+      return parseVINuds(raw2);
+    }).then(function(vin2){
+      return sendCommand('ATSH 7DF\r',500).then(function(){return vin2;});
+    });
+  }).catch(function(e){bleLog('VIN err: '+(e.message||e));sendCommand('ATSH 7DF\r',500).catch(function(){});return null;});
+}
+function parseVINuds(raw){
+  var clean=raw.replace(/[\r\n>]/g,' ').toUpperCase().trim();
+  /* Multiframe: 0: 1: 2: format */
+  var allHex='';
+  if(/\d:/.test(clean)){var frames={};var re=/(\d):([0-9A-F\s]+)/g;var m;while((m=re.exec(clean))!==null)frames[parseInt(m[1])]=m[2].replace(/\s/g,'');Object.keys(frames).map(Number).sort().forEach(function(k){allHex+=frames[k];});}
+  else{allHex=clean.replace(/\s/g,'');}
+  /* Chercher 62 F1 90 */
+  var idx=allHex.indexOf('62F190');
+  if(idx===-1){/* Essai avec espace dans la réponse */idx=allHex.indexOf('62F190');}
+  if(idx===-1)return null;
+  var data=allHex.substring(idx+6);
+  var vin='';
+  for(var i=0;i<data.length-1&&vin.length<17;i+=2){var b=parseInt(data.substr(i,2),16);if(b>=0x20&&b<=0x7E)vin+=String.fromCharCode(b);else if(vin.length>0)break;}
+  return vin.length>=11?vin:null;
+}
 function parseVIN(raw){var clean=raw.replace(/[\r\n>]/g,' ').toUpperCase().trim();if(/\d:[0-9A-F]{6,}/.test(clean)){var frames={};var re=/(\d):([0-9A-F]+)/g;var m;while((m=re.exec(clean))!==null)frames[parseInt(m[1])]=m[2];var allHex='';Object.keys(frames).map(Number).sort().forEach(function(k){allHex+=frames[k];});return extractVIN(allHex);}return extractVIN(clean.replace(/\s/g,''));}
 function extractVIN(hex){var idx=hex.indexOf('4902');if(idx===-1)return null;var data=hex.substring(idx+4);if(/^0[1-5]/.test(data))data=data.substring(2);var vin='';for(var i=0;i<data.length-1&&vin.length<17;i+=2){var b=parseInt(data.substr(i,2),16);if(b>=0x20&&b<=0x7E)vin+=String.fromCharCode(b);else if(vin.length>0)break;}return vin.length>=11?vin:null;}
 
@@ -865,12 +894,18 @@ function parseOBD(pid,raw){
 
 function pollLoop(){
   if(!bleChar)return;
-  pollPID('010C').then(function(rpm){return pollPID('010D').then(function(spd){return pollPID('0105').then(function(temp){return pollPID('0142').then(function(volt){
-    updateUI(rpm,spd,temp,null,null,null,null,volt,null);if(!bleChar)return;
-    return pollPID('0104').then(function(load){return pollPID('010B').then(function(map){return pollPID('0110').then(function(maf){return pollPID('0111').then(function(thr){return pollPID('010F').then(function(iat){
-      updateUI(rpm,spd,temp,load,map,maf,thr,volt,iat);if(bleChar)pollTimer=setTimeout(pollLoop,500);
-    });});});});});
-  });});});});
+  var rpm,spd,temp,volt,load,map,maf,thr,iat;
+  pollPID('010C').then(function(v){rpm=v;return pollPID('010D');})
+  .then(function(v){spd=v;return pollPID('0105');})
+  .then(function(v){temp=v;return pollPID('0142');})
+  .then(function(v){volt=v;try{updateUI(rpm,spd,temp,null,null,null,null,volt,null);}catch(e){}if(!bleChar)return Promise.reject('disconnected');return pollPID('0104');})
+  .then(function(v){load=v;return pollPID('010B');})
+  .then(function(v){map=v;return pollPID('0110');})
+  .then(function(v){maf=v;return pollPID('0111');})
+  .then(function(v){thr=v;return pollPID('010F');})
+  .then(function(v){iat=v;try{updateUI(rpm,spd,temp,load,map,maf,thr,volt,iat);}catch(e){}})
+  .catch(function(e){if(e==='disconnected')return;})
+  .then(function(){if(bleChar)pollTimer=setTimeout(pollLoop,500);});
 }
 function startPolling(){if(pollTimer)clearTimeout(pollTimer);consoSumMAF=0;consoSumDist=0;pollTime=Date.now();pollLoop();}
 function stopPolling(){if(pollTimer){clearTimeout(pollTimer);pollTimer=null;}}
