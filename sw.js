@@ -1,5 +1,5 @@
 /* Home Mechanical PWA cache. Bump CACHE_VERSION with each published release. */
-var CACHE_VERSION = 'home-mechanical-v2.3.2';
+var CACHE_VERSION = 'home-mechanical-v2.3.3';
 var APP_FILES = [
   './',
   './index.html',
